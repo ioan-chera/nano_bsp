@@ -81,6 +81,7 @@ seg_t * BSP_NewSeg (void)
 nsubsec_t * BSP_NewSubsector (void)
 {
 	nsubsec_t * sub = Z_Malloc (sizeof(nsubsec_t), PU_LEVEL, NULL);
+	memset (sub, 0, sizeof(*sub));
 	return sub;
 }
 
@@ -136,11 +137,42 @@ seg_t * BSP_CreateSegs (void)
 }
 
 
+nnode_t * BSP_SubdivideSegs (seg_t * soup)
+{
+	seg_t * part = BSP_PickNode_Fast (soup);
+
+	if (part == NULL)
+		part = BSP_PickNode_Normal (soup);
+
+	if (part == NULL)
+		return BSP_CreateLeaf (soup);
+
+	nnode_t * N = BSP_NewNode ();
+
+	N->x  = part->v1->x;
+	N->y  = part->v1->y;
+	N->dx = part->v2->x - N->x;
+	N->dy = part->v2->y - N->y;
+
+	// these are the new lists (after splitting)
+	seg_t * lefts  = NULL;
+	seg_t * rights = NULL;
+
+	BSP_SplitSegs (part, soup, &lefts, &rights);
+
+	N->right = BSP_SubdivideSegs (rights);
+	N->left  = BSP_SubdivideSegs (lefts);
+
+	return N;
+}
+
 //----------------------------------------------------------------------------
 
 void Nano_BuildBSP (void)
 {
 	seg_t * list = BSP_CreateSegs ();
+
+	nnode_t * node = BSP_SubdivideSegs (list);
 
 	// TODO
 }
