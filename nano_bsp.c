@@ -137,6 +137,19 @@ seg_t * BSP_CreateSegs (void)
 }
 
 
+nnode_t * BSP_CreateLeaf (seg_t * soup)
+{
+	nsubsec_t * sub = BSP_NewSubsector ();
+	nnode_t   * N   = BSP_NewNode ();
+
+	sub->segs = soup;
+	sub->sector = &sectors[0];  // FIXME
+
+	N->sub = sub;
+	return N;
+}
+
+
 nnode_t * BSP_SubdivideSegs (seg_t * soup)
 {
 	seg_t * part = BSP_PickNode_Fast (soup);
