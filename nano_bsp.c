@@ -161,9 +161,8 @@ int BSP_PointOnSide (seg_t * part, fixed_t x, fixed_t y)
 
 	if (dx == 0)
 	{
-		// FIXME: review these
 		if (x < part->v1->x - DIST_EPSILON)
-			return (dy > 0) ? +1 : -1;
+			return (dy < 0) ? +1 : -1;
 
 		if (x > part->v1->x + DIST_EPSILON)
 			return (dy > 0) ? +1 : -1;
@@ -177,7 +176,7 @@ int BSP_PointOnSide (seg_t * part, fixed_t x, fixed_t y)
 			return (dx > 0) ? +1 : -1;
 
 		if (y > part->v1->y + DIST_EPSILON)
-			return (dx > 0) ? +1 : -1;
+			return (dx < 0) ? +1 : -1;
 
 		return 0;
 	}
