@@ -70,6 +70,7 @@ OBJS = \
 	$(OBJ_DIR)/memio.o \
 	$(OBJ_DIR)/midifile.o \
 	$(OBJ_DIR)/mus2mid.o \
+	$(OBJ_DIR)/nano_bsp.o \
 	$(OBJ_DIR)/opl3.o \
 	$(OBJ_DIR)/opl_sdl.o \
 	$(OBJ_DIR)/opl_queue.o \
