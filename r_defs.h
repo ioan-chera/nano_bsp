@@ -229,7 +229,7 @@ typedef struct subsector_s
 //
 // The LineSeg.
 //
-typedef struct
+typedef struct seg_s
 {
     vertex_t*	v1;
     vertex_t*	v2;
@@ -246,7 +246,9 @@ typedef struct
     // backsector is NULL for one sided lines
     sector_t*	frontsector;
     sector_t*	backsector;
-    
+
+    // andrewj: link in list
+    struct seg_s * next;
 } seg_t;
 
 
