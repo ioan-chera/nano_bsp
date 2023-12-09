@@ -225,7 +225,7 @@ int BSP_SegOnSide (seg_t * part, seg_t * seg)
 		return BSP_SameDirection (part, seg) ? +1 : -1;
 
 	// splits the seg?
-	if ((side1 *= side2) < 0)
+	if ((side1 * side2) < 0)
 		return 0;
 
 	return (side1 >= 0 && side2 >= 0) ? +1 : -1;
