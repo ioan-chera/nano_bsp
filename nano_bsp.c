@@ -90,10 +90,7 @@ void BSP_CalcOffset (seg_t * seg)
 
 void BSP_BoundingBox (seg_t * soup, fixed_t * bbox)
 {
-	bbox[BOXLEFT]   = INT_MAX;
-	bbox[BOXBOTTOM] = INT_MAX;
-	bbox[BOXRIGHT]  = INT_MIN;
-	bbox[BOXTOP]    = INT_MIN;
+	M_ClearBox (bbox);
 
 	seg_t * S;
 	for (S = soup ; S != NULL ; S = S->next)
