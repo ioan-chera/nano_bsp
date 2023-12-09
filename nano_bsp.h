@@ -17,6 +17,8 @@
 #ifndef __NANO_BSP_H__
 #define __NANO_BSP_H__
 
+node_t * BSP_NewNode (void);
+
 void Nano_BuildBSP (void);
 
 #endif
