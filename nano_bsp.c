@@ -35,13 +35,16 @@
 #include "nano_bsp.h"
 
 
+#define DIST_EPSILON  (FRACUNIT / 64)
+
+#define FAST_THRESHOLD  64
+
+
 #undef MAX
 #define MAX(a, b)  ((a) > (b) ? (a) : (b))
 
 #undef MIN
 #define MIN(a, b)  ((a) < (b) ? (a) : (b))
-
-#define DIST_EPSILON  (FRACUNIT / 64)
 
 
 vertex_t * BSP_NewVertex (fixed_t x, fixed_t y)
@@ -228,6 +231,21 @@ int BSP_SegOnSide (seg_t * part, seg_t * seg)
 	return (side1 >= 0 && side2 >= 0) ? +1 : -1;
 }
 
+void BSP_BoundingBox (seg_t * soup, fixed_t * bbox)
+{
+	bbox[BOXLEFT]   = INT_MAX;
+	bbox[BOXBOTTOM] = INT_MAX;
+	bbox[BOXRIGHT]  = INT_MIN;
+	bbox[BOXTOP]    = INT_MIN;
+
+	seg_t * S;
+	for (S = soup ; S != NULL ; S = S->next)
+	{
+		M_AddToBox (bbox, S->v1->x, S->v1->y);
+		M_AddToBox (bbox, S->v2->x, S->v2->y);
+	}
+}
+
 //
 // Evaluate a seg as a partition candidate, storing the results in `eval`.
 // returns true if the partition is viable, false otherwise.
@@ -267,20 +285,20 @@ boolean BSP_EvalPartition (seg_t * part, seg_t * soup, struct NodeEval * eval)
 //
 seg_t * BSP_PickNode_Fast (seg_t * soup)
 {
-	// determine bounds of segs
-	fixed_t bbox[4];
-
-	bbox[BOXLEFT]   = INT_MAX;
-	bbox[BOXBOTTOM] = INT_MAX;
-	bbox[BOXRIGHT]  = INT_MIN;
-	bbox[BOXTOP]    = INT_MIN;
+	// use slower method when number of segs is below a threshold
+	int count = 0;
 
 	seg_t * S;
 	for (S = soup ; S != NULL ; S = S->next)
-	{
-		M_AddToBox (bbox, S->v1->x, S->v1->y);
-		M_AddToBox (bbox, S->v2->x, S->v2->y);
-	}
+		count += 1;
+
+	if (count < FAST_THRESHOLD)
+		return NULL;
+
+	// determine bounding box of segs
+	fixed_t bbox[4];
+
+	BSP_BoundingBox (soup, bbox);
 
 	fixed_t mid_x = bbox[BOXLEFT]   / 2 + bbox[BOXRIGHT] / 2;
 	fixed_t mid_y = bbox[BOXBOTTOM] / 2 + bbox[BOXTOP]   / 2;
