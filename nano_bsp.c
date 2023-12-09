@@ -90,13 +90,25 @@ void BSP_CalcOffset (seg_t * seg)
 
 void BSP_BoundingBox (seg_t * soup, fixed_t * bbox)
 {
-	M_ClearBox (bbox);
+	// Note: not using M_AddToBox() here, it is broken!
+
+	bbox[BOXLEFT  ] = INT_MAX; bbox[BOXRIGHT ] = INT_MIN;
+	bbox[BOXBOTTOM] = INT_MAX; bbox[BOXTOP   ] = INT_MIN;
 
 	seg_t * S;
 	for (S = soup ; S != NULL ; S = S->next)
 	{
-		M_AddToBox (bbox, S->v1->x, S->v1->y);
-		M_AddToBox (bbox, S->v2->x, S->v2->y);
+		bbox[BOXLEFT  ] = MIN (bbox[BOXLEFT  ], S->v1->x);
+		bbox[BOXLEFT  ] = MIN (bbox[BOXLEFT  ], S->v2->x);
+
+		bbox[BOXBOTTOM] = MIN (bbox[BOXBOTTOM], S->v1->y);
+		bbox[BOXBOTTOM] = MIN (bbox[BOXBOTTOM], S->v2->y);
+
+		bbox[BOXRIGHT ] = MAX (bbox[BOXRIGHT ], S->v1->x);
+		bbox[BOXRIGHT ] = MAX (bbox[BOXRIGHT ], S->v2->x);
+
+		bbox[BOXTOP   ] = MAX (bbox[BOXTOP   ], S->v1->y);
+		bbox[BOXTOP   ] = MAX (bbox[BOXTOP   ], S->v2->y);
 	}
 }
 
