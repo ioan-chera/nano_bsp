@@ -143,7 +143,9 @@ nnode_t * BSP_CreateLeaf (seg_t * soup)
 	nnode_t   * N   = BSP_NewNode ();
 
 	sub->segs = soup;
-	sub->sector = &sectors[0];  // FIXME
+
+	// TODO: better algo, try to avoid self-ref lines
+	sub->sector = soup->frontsector;
 
 	N->sub = sub;
 	return N;
