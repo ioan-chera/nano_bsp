@@ -44,27 +44,6 @@
 #define DIST_EPSILON  (FRACUNIT / 64)
 
 
-// TODO: probably make these global
-typedef struct nsubsec_s
-{
-	sector_t * sector;
-	seg_t    * segs;
-} nsubsec_t;
-
-typedef struct nnode_s
-{
-	// when non-NULL, this is actually a leaf of the BSP tree
-	nsubsec_t * sub;
-
-	// partition line (start coord, delta to end)
-	fixed_t  x, y, dx, dy;
-
-	// right and left children
-	struct nnode_s * right;
-	struct nnode_s * left;
-} nnode_t;
-
-
 vertex_t * BSP_NewVertex (fixed_t x, fixed_t y)
 {
 	vertex_t * vert = Z_Malloc(sizeof(vertex_t), PU_LEVEL, NULL);
@@ -80,16 +59,16 @@ seg_t * BSP_NewSeg (void)
 	return seg;
 }
 
-nsubsec_t * BSP_NewSubsector (void)
+subsector_t * BSP_NewSubsector (void)
 {
-	nsubsec_t * sub = Z_Malloc (sizeof(nsubsec_t), PU_LEVEL, NULL);
+	subsector_t * sub = Z_Malloc (sizeof(subsector_t), PU_LEVEL, NULL);
 	memset (sub, 0, sizeof(*sub));
 	return sub;
 }
 
-nnode_t * BSP_NewNode (void)
+node_t * BSP_NewNode (void)
 {
-	nnode_t * node = Z_Malloc (sizeof(nnode_t), PU_LEVEL, NULL);
+	node_t * node = Z_Malloc (sizeof(node_t), PU_LEVEL, NULL);
 	memset (node, 0, sizeof(*node));
 	return node;
 }
@@ -137,18 +116,18 @@ seg_t * BSP_CreateSegs (void)
 	return list;
 }
 
-nnode_t * BSP_CreateLeaf (seg_t * soup)
+node_t * BSP_CreateLeaf (seg_t * soup)
 {
-	nsubsec_t * sub = BSP_NewSubsector ();
-	nnode_t   * N   = BSP_NewNode ();
+	subsector_t * sub  = BSP_NewSubsector ();
+	node_t      * node = BSP_NewNode ();
 
 	sub->segs = soup;
 
-	// TODO: better algo, try to avoid self-ref lines
+	// TODO: better method, try to avoid self-ref lines
 	sub->sector = soup->frontsector;
 
-	N->sub = sub;
-	return N;
+	node->sub = sub;
+	return node;
 }
 
 //----------------------------------------------------------------------------
@@ -553,7 +532,7 @@ void BSP_SplitSegs (seg_t * part, seg_t * soup, seg_t ** lefts, seg_t ** rights)
 	}
 }
 
-nnode_t * BSP_SubdivideSegs (seg_t * soup)
+node_t * BSP_SubdivideSegs (seg_t * soup)
 {
 	seg_t * part = BSP_PickNode_Fast (soup);
 
@@ -563,7 +542,7 @@ nnode_t * BSP_SubdivideSegs (seg_t * soup)
 	if (part == NULL)
 		return BSP_CreateLeaf (soup);
 
-	nnode_t * N = BSP_NewNode ();
+	node_t * N = BSP_NewNode ();
 
 	N->x  = part->v1->x;
 	N->y  = part->v1->y;
@@ -588,7 +567,5 @@ void Nano_BuildBSP (void)
 {
 	seg_t * list = BSP_CreateSegs ();
 
-	nnode_t * node = BSP_SubdivideSegs (list);
-
-	// TODO
+	root_node = BSP_SubdivideSegs (list);
 }

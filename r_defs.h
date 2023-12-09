@@ -210,30 +210,13 @@ typedef struct line_s
 
 
 //
-// A SubSector.
-// References a Sector.
-// Basically, this is a list of LineSegs,
-//  indicating the visible walls that define
-//  (all or some) sides of a convex BSP leaf.
-//
-typedef struct subsector_s
-{
-    sector_t*	sector;
-    short	numlines;
-    short	firstline;
-    
-} subsector_t;
-
-
-
-//
 // The LineSeg.
 //
 typedef struct seg_s
 {
     vertex_t*	v1;
     vertex_t*	v2;
-    
+
     fixed_t	offset;
 
     angle_t	angle;
@@ -254,24 +237,35 @@ typedef struct seg_s
 
 
 //
+// A SubSector.
+// References a Sector.
+// Basically, this is a list of LineSegs,
+//  indicating the visible walls that define
+//  (all or some) sides of a convex BSP leaf.
+//
+typedef struct subsector_s
+{
+    sector_t * sector;
+    seg_t    * segs;
+} subsector_t;
+
+
+
+//
 // BSP node.
 //
-typedef struct
+typedef struct node_s
 {
-    // Partition line.
-    fixed_t	x;
-    fixed_t	y;
-    fixed_t	dx;
-    fixed_t	dy;
+    // when non-NULL, this is actually a leaf of the BSP tree
+    subsector_t * sub;
 
-    // Bounding box for each child.
-    fixed_t	bbox[2][4];
+    // partition line (start coord, delta to end)
+    fixed_t  x, y, dx, dy;
 
-    // If NF_SUBSECTOR its a subsector.
-    unsigned short children[2];
-    
+    // right and left children
+    struct node_s * right;
+    struct node_s * left;
 } node_t;
-
 
 
 
