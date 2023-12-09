@@ -217,9 +217,9 @@ typedef struct seg_s
     vertex_t*	v1;
     vertex_t*	v2;
 
-    fixed_t	offset;
-
-    angle_t	angle;
+    int      side;
+    fixed_t  offset;
+    angle_t  angle;
 
     side_t*	sidedef;
     line_t*	linedef;
