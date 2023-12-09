@@ -492,50 +492,36 @@ boolean R_CheckBBox (fixed_t*	bspcoord)
 // Add sprites of things in sector.
 // Draw one or more line segments.
 //
-void R_Subsector (int num)
+void R_Subsector (subsector_t * sub)
 {
-    int			count;
-    seg_t*		line;
-    subsector_t*	sub;
-	
-//#ifdef RANGECHECK
-    if (num>=numsubsectors)
-	I_Error ("R_Subsector: ss %i with numss = %i",
-		 num,
-		 numsubsectors);
-//#endif
-
     sscount++;
-    sub = &subsectors[num];
     frontsector = sub->sector;
-    count = sub->numlines;
-    line = &segs[sub->firstline];
 
     if (frontsector->floorheight < viewz)
     {
-	floorplane = R_FindPlane (frontsector->floorheight,
-				  frontsector->floorpic,
-				  frontsector->lightlevel);
+        floorplane = R_FindPlane (frontsector->floorheight,
+                      frontsector->floorpic,
+                      frontsector->lightlevel);
     }
     else
-	floorplane = NULL;
-    
-    if (frontsector->ceilingheight > viewz 
-	|| frontsector->ceilingpic == skyflatnum)
-    {
-	ceilingplane = R_FindPlane (frontsector->ceilingheight,
-				    frontsector->ceilingpic,
-				    frontsector->lightlevel);
-    }
-    else
-	ceilingplane = NULL;
-		
-    R_AddSprites (frontsector);	
+        floorplane = NULL;
 
-    while (count--)
+    if (frontsector->ceilingheight > viewz
+        || frontsector->ceilingpic == skyflatnum)
     {
-	R_AddLine (line);
-	line++;
+        ceilingplane = R_FindPlane (frontsector->ceilingheight,
+                        frontsector->ceilingpic,
+                        frontsector->lightlevel);
+    }
+    else
+        ceilingplane = NULL;
+
+    R_AddSprites (frontsector);
+
+    seg_t * line;
+    for (line = sub->segs ; line != NULL ; line = line->next)
+    {
+        R_AddLine (line);
     }
 }
 
@@ -545,32 +531,25 @@ void R_Subsector (int num)
 // Renders all subsectors below a given node,
 //  traversing subtree recursively.
 // Just call with BSP root.
-void R_RenderBSPNode (int bspnum)
+void R_RenderBSPNode (node_t * bsp)
 {
-    node_t*	bsp;
-    int		side;
-
+loop:
     // Found a subsector?
-    if (bspnum & NF_SUBSECTOR)
+    if (bsp->sub != NULL)
     {
-	if (bspnum == -1)			
-	    R_Subsector (0);
-	else
-	    R_Subsector (bspnum&(~NF_SUBSECTOR));
-	return;
+        R_Subsector (bsp->sub);
+        return;
     }
-		
-    bsp = &nodes[bspnum];
-    
+
     // Decide which side the view point is on.
-    side = R_PointOnSide (viewx, viewy, bsp);
+    int side = R_PointOnSide (viewx, viewy, bsp);
 
     // Recursively divide front space.
-    R_RenderBSPNode (bsp->children[side]); 
+    R_RenderBSPNode (side ? bsp->left : bsp->right);
 
     // Possibly divide back space.
-    if (R_CheckBBox (bsp->bbox[side^1]))	
-	R_RenderBSPNode (bsp->children[side^1]);
+    bsp = side ? bsp->right : bsp->left;
+    if (true) //FIXME  R_CheckBBox (bsp->bbox))
+        goto loop;
 }
-
 

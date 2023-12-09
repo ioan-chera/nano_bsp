@@ -55,7 +55,7 @@ void R_ClearClipSegs (void);
 void R_ClearDrawSegs (void);
 
 
-void R_RenderBSPNode (int bspnum);
+void R_RenderBSPNode (node_t * bsp);
 
 
 #endif
