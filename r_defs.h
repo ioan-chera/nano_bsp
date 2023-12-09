@@ -262,6 +262,9 @@ typedef struct node_s
     // partition line (start coord, delta to end)
     fixed_t  x, y, dx, dy;
 
+    // bounding box for this node / leaf
+    fixed_t  bbox[4];
+
     // right and left children
     struct node_s * right;
     struct node_s * left;

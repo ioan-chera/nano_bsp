@@ -549,7 +549,7 @@ loop:
 
     // Possibly divide back space.
     bsp = side ? bsp->right : bsp->left;
-    if (true) //FIXME  R_CheckBBox (bsp->bbox))
+    if (R_CheckBBox (bsp->bbox))
         goto loop;
 }
 

@@ -88,6 +88,32 @@ void BSP_CalcOffset (seg_t * seg)
 	seg->offset = R_PointToDist (seg->v1->x, seg->v1->y);
 }
 
+void BSP_BoundingBox (seg_t * soup, fixed_t * bbox)
+{
+	bbox[BOXLEFT]   = INT_MAX;
+	bbox[BOXBOTTOM] = INT_MAX;
+	bbox[BOXRIGHT]  = INT_MIN;
+	bbox[BOXTOP]    = INT_MIN;
+
+	seg_t * S;
+	for (S = soup ; S != NULL ; S = S->next)
+	{
+		M_AddToBox (bbox, S->v1->x, S->v1->y);
+		M_AddToBox (bbox, S->v2->x, S->v2->y);
+	}
+}
+
+void BSP_MergeBounds (node_t * node)
+{
+	fixed_t * L_bbox = node->left ->bbox;
+	fixed_t * R_bbox = node->right->bbox;
+
+	node->bbox[BOXLEFT  ] = MIN (L_bbox[BOXLEFT  ], R_bbox[BOXLEFT  ]);
+	node->bbox[BOXBOTTOM] = MIN (L_bbox[BOXBOTTOM], R_bbox[BOXBOTTOM]);
+	node->bbox[BOXRIGHT ] = MAX (L_bbox[BOXRIGHT ], R_bbox[BOXRIGHT ]);
+	node->bbox[BOXTOP   ] = MAX (L_bbox[BOXTOP   ], R_bbox[BOXTOP   ]);
+}
+
 void BSP_SegForLineSide (int i, int side, seg_t ** list_var)
 {
 	line_t * ld = &lines[i];
@@ -142,6 +168,8 @@ node_t * BSP_CreateLeaf (seg_t * soup)
 	sub->sector = soup->frontsector;
 
 	node->sub = sub;
+	BSP_BoundingBox (soup, node->bbox);
+
 	return node;
 }
 
@@ -241,21 +269,6 @@ int BSP_SegOnSide (seg_t * part, seg_t * seg)
 		return 0;
 
 	return (side1 >= 0 && side2 >= 0) ? +1 : -1;
-}
-
-void BSP_BoundingBox (seg_t * soup, fixed_t * bbox)
-{
-	bbox[BOXLEFT]   = INT_MAX;
-	bbox[BOXBOTTOM] = INT_MAX;
-	bbox[BOXRIGHT]  = INT_MIN;
-	bbox[BOXTOP]    = INT_MIN;
-
-	seg_t * S;
-	for (S = soup ; S != NULL ; S = S->next)
-	{
-		M_AddToBox (bbox, S->v1->x, S->v1->y);
-		M_AddToBox (bbox, S->v2->x, S->v2->y);
-	}
 }
 
 //
@@ -588,6 +601,8 @@ node_t * BSP_SubdivideSegs (seg_t * soup)
 
 	N->right = BSP_SubdivideSegs (rights);
 	N->left  = BSP_SubdivideSegs (lefts);
+
+	BSP_MergeBounds (N);
 
 	return N;
 }
