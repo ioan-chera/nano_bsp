@@ -706,7 +706,7 @@ subsector_t * R_PointInSubsector (fixed_t x, fixed_t y)
 {
     node_t * node = root_node;
 
-    while (node->sub != NULL)
+    while (node->sub == NULL)
     {
         int side = R_PointOnSide (x, y, node);
         node = side ? node->left : node->right;
