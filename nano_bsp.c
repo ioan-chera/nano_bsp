@@ -37,7 +37,7 @@
 
 #define DIST_EPSILON  (FRACUNIT / 64)
 
-#define FAST_THRESHOLD  64
+#define FAST_THRESHOLD  128
 
 
 #undef MAX
@@ -439,8 +439,8 @@ seg_t * BSP_PickNode_Fast (seg_t * soup)
 
 	if (vert_ok && horiz_ok)
 	{
-		int vert_cost  = abs (v_eval.left - v_eval.right) * 100 + v_eval.split * 17;
-		int horiz_cost = abs (h_eval.left - h_eval.right) * 100 + h_eval.split * 17;
+		int vert_cost  = abs (v_eval.left - v_eval.right) * 2 + v_eval.split * 11;
+		int horiz_cost = abs (h_eval.left - h_eval.right) * 2 + h_eval.split * 11;
 
 		return (horiz_cost < vert_cost) ? horiz_part : vert_part;
 	}
@@ -468,7 +468,7 @@ seg_t * BSP_PickNode_Slow (seg_t * soup)
 
 		if (BSP_EvalPartition (part, soup, &eval))
 		{
-			int cost = abs (eval.left - eval.right) * 100 + eval.split * 17;
+			int cost = abs (eval.left - eval.right) * 2 + eval.split * 11;
 
 			if (cost < best_cost)
 			{
