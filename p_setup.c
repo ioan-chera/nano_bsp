@@ -900,15 +900,17 @@ P_SetupLevel
     P_LoadSideDefs (lumpnum+ML_SIDEDEFS);
     P_LoadLineDefs (lumpnum+ML_LINEDEFS);
 
-    if (true)
-    {
-        Nano_BuildBSP ();
-    }
-    else
+    // andrewj: force using the original nodes for demos, since they
+    //          *WILL* desync otherwise.
+    if (demoplayback || M_CheckParm("-nobsp") > 0)
     {
         P_LoadSegs (lumpnum+ML_SEGS);
         P_LoadSubsectors (lumpnum+ML_SSECTORS);
         P_LoadNodes (lumpnum+ML_NODES);
+    }
+    else
+    {
+        Nano_BuildBSP ();
     }
 
     P_GroupLines ();

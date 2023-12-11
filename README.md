@@ -22,9 +22,10 @@ The nodes which this code builds is only suitable for DOOM's software
 renderer -- it is unable to create nice polygons for OpenGL renderers.
 This is something I *might* implement later on, but probably won't.
 
-The ability to load nodes from the wad file has been retained, but
-currently this only kicks in when demos are being played, since demos
-will usually desync if the nodes are even slightly different.
+The ability to load nodes from the wad file has been retained.  This
+can be forced using the new `-nobsp` option, plus it will automatically
+kick in when demos are being played, since demos will usually desync if
+the nodes are even slightly different.
 
 
 Engine changes
