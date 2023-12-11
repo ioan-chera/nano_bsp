@@ -236,8 +236,21 @@ node_t * BSP_CreateLeaf (seg_t * soup)
 
 	sub->segs = soup;
 
-	// TODO: better method, try to avoid self-ref lines
-	sub->sector = soup->frontsector;
+	// to determine the sector, avoid self-referencing lines
+	// since they are often used for special effects.
+
+	seg_t * S;
+	for (S = soup ; S != NULL ; S = S->next)
+	{
+		if (S->frontsector != S->backsector)
+		{
+			sub->sector = S->frontsector;
+			break;
+		}
+	}
+
+	if (sub->sector == NULL)
+		sub->sector = soup->frontsector;
 
 	node->sub = sub;
 	BSP_BoundingBox (soup, node->bbox);
