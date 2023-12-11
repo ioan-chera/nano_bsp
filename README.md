@@ -10,8 +10,9 @@ About
 
 This is a project to make a simple node-builder which can be plugged
 into an existing DOOM code-base, and build nodes at level-load time.
+It is written in C, and uses fixed-point math (no FPU required).
 
-I have written this node-builder *from scratch*, based on my experience
+I have created this node-builder *from scratch*, based on my experience
 with the DOOM source code and BSP node building in general.  I have
 placed the main code for it is under the permissive MIT license, but
 this repository as a whole is under the GNU GPL, since it contains a
