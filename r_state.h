@@ -72,10 +72,17 @@ extern spritedef_t*	sprites;
 extern int		numvertexes;
 extern vertex_t*	vertexes;
 
+extern int		numsegs;
+extern seg_t*		segs;
+
 extern int		numsectors;
 extern sector_t*	sectors;
 
-extern node_t*		root_node;
+extern int		numsubsectors;
+extern subsector_t*	subsectors;
+
+extern int		numnodes;
+extern node_t*		nodes;
 
 extern int		numlines;
 extern line_t*		lines;

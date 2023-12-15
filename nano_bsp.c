@@ -46,7 +46,15 @@
 
 #define DIST_EPSILON  (FRACUNIT / 64)
 
+// this value is a trade-off.  lower values will build nodes faster,
+// but higher values allow picking better BSP partitions (and hence
+// produce better BSP trees).
 #define FAST_THRESHOLD  128
+
+// reducing splits is important to get good BSP trees.  making this
+// value really low produces trees which have a *lot* more nodes
+// (I am not sure exactly why).  higher values are okay.
+#define SPLIT_COST  11
 
 
 #undef MAX
@@ -54,6 +62,25 @@
 
 #undef MIN
 #define MIN(a, b)  ((a) < (b) ? (a) : (b))
+
+
+typedef struct Nanode  nanode_t;
+
+struct Nanode
+{
+	// when non-NULL, this is actually a leaf of the BSP tree
+	seg_t * segs;
+
+	// final index number of this node / leaf
+	int  index;
+
+	// partition line (start coord, delta to end)
+	fixed_t  x, y, dx, dy;
+
+	// right and left children
+	struct Nanode * right;
+	struct Nanode * left;
+};
 
 
 vertex_t * BSP_NewVertex (fixed_t x, fixed_t y)
@@ -71,23 +98,15 @@ seg_t * BSP_NewSeg (void)
 	return seg;
 }
 
-subsector_t * BSP_NewSubsector (void)
+nanode_t * BSP_NewNode (void)
 {
-	subsector_t * sub = Z_Malloc (sizeof(subsector_t), PU_LEVEL, NULL);
-	memset (sub, 0, sizeof(*sub));
-	return sub;
-}
-
-node_t * BSP_NewNode (void)
-{
-	node_t * node = Z_Malloc (sizeof(node_t), PU_LEVEL, NULL);
+	nanode_t * node = Z_Malloc (sizeof(nanode_t), PU_LEVEL, NULL);
 	memset (node, 0, sizeof(*node));
 	return node;
 }
 
-
 /* DEBUG:
-void DumpNode (node_t * N, int lev)
+void DumpNode (nanode_t * N, int lev)
 {
 	char spaces[256];
 
@@ -101,11 +120,7 @@ void DumpNode (node_t * N, int lev)
 
 	printf ("%snode %p\n", spaces, N);
 
-	printf ("%sbbox (%d %d) .. (%d %d)\n", spaces,
-		N->bbox[BOXLEFT] >> 16, N->bbox[BOXBOTTOM] >> 16,
-		N->bbox[BOXRIGHT] >> 16, N->bbox[BOXTOP] >> 16);
-
-	if (N->sub == NULL)
+	if (N->segs == NULL)
 	{
 		printf ("%spartition (%d %d) --> (%d %d)\n", spaces,
 			N->x >> 16, N->y >> 16,
@@ -123,12 +138,10 @@ void DumpNode (node_t * N, int lev)
 	}
 	else
 	{
-		subsector_t * sub = N->sub;
-
-		printf ("%ssector #%d\n", spaces, (int)(sub->sector - sectors));
+		printf ("%ssector #%d\n", spaces, (int)(N->segs->frontsector - sectors));
 
 		seg_t * S;
-		for (S = sub->segs ; S != NULL ; S = S->next)
+		for (S = N->segs ; S != NULL ; S = S->next)
 		{
 			printf ("%s  line #%d, side %d : (%d %d) --> (%d %d)\n", spaces,
 				(int) (S->linedef - lines), S->side,
@@ -155,35 +168,30 @@ void BSP_BoundingBox (seg_t * soup, fixed_t * bbox)
 {
 	// Note: not using M_AddToBox() here, because it is broken!
 
-	bbox[BOXLEFT  ] = INT_MAX; bbox[BOXRIGHT ] = INT_MIN;
-	bbox[BOXBOTTOM] = INT_MAX; bbox[BOXTOP   ] = INT_MIN;
+	bbox[BOXLEFT]   = INT_MAX; bbox[BOXRIGHT]  = INT_MIN;
+	bbox[BOXBOTTOM] = INT_MAX; bbox[BOXTOP]    = INT_MIN;
 
 	seg_t * S;
 	for (S = soup ; S != NULL ; S = S->next)
 	{
-		bbox[BOXLEFT  ] = MIN (bbox[BOXLEFT  ], S->v1->x);
-		bbox[BOXLEFT  ] = MIN (bbox[BOXLEFT  ], S->v2->x);
-
+		bbox[BOXLEFT]   = MIN (bbox[BOXLEFT],   S->v1->x);
+		bbox[BOXLEFT]   = MIN (bbox[BOXLEFT],   S->v2->x);
 		bbox[BOXBOTTOM] = MIN (bbox[BOXBOTTOM], S->v1->y);
 		bbox[BOXBOTTOM] = MIN (bbox[BOXBOTTOM], S->v2->y);
 
-		bbox[BOXRIGHT ] = MAX (bbox[BOXRIGHT ], S->v1->x);
-		bbox[BOXRIGHT ] = MAX (bbox[BOXRIGHT ], S->v2->x);
-
-		bbox[BOXTOP   ] = MAX (bbox[BOXTOP   ], S->v1->y);
-		bbox[BOXTOP   ] = MAX (bbox[BOXTOP   ], S->v2->y);
+		bbox[BOXRIGHT]  = MAX (bbox[BOXRIGHT],  S->v1->x);
+		bbox[BOXRIGHT]  = MAX (bbox[BOXRIGHT],  S->v2->x);
+		bbox[BOXTOP]    = MAX (bbox[BOXTOP],    S->v1->y);
+		bbox[BOXTOP]    = MAX (bbox[BOXTOP],    S->v2->y);
 	}
 }
 
-void BSP_MergeBounds (node_t * node)
+void BSP_MergeBounds (fixed_t * out, fixed_t * box1, fixed_t * box2)
 {
-	fixed_t * L_bbox = node->left ->bbox;
-	fixed_t * R_bbox = node->right->bbox;
-
-	node->bbox[BOXLEFT  ] = MIN (L_bbox[BOXLEFT  ], R_bbox[BOXLEFT  ]);
-	node->bbox[BOXBOTTOM] = MIN (L_bbox[BOXBOTTOM], R_bbox[BOXBOTTOM]);
-	node->bbox[BOXRIGHT ] = MAX (L_bbox[BOXRIGHT ], R_bbox[BOXRIGHT ]);
-	node->bbox[BOXTOP   ] = MAX (L_bbox[BOXTOP   ], R_bbox[BOXTOP   ]);
+	out[BOXLEFT]   = MIN (box1[BOXLEFT],   box2[BOXLEFT]);
+	out[BOXBOTTOM] = MIN (box1[BOXBOTTOM], box2[BOXBOTTOM]);
+	out[BOXRIGHT]  = MAX (box1[BOXRIGHT],  box2[BOXRIGHT]);
+	out[BOXTOP]    = MAX (box1[BOXTOP],    box2[BOXTOP]);
 }
 
 void BSP_SegForLineSide (int i, int side, seg_t ** list_var)
@@ -193,7 +201,6 @@ void BSP_SegForLineSide (int i, int side, seg_t ** list_var)
 	if (ld->sidenum[side] < 0)
 		return;
 
-	// create the seg
 	seg_t * seg = BSP_NewSeg ();
 
 	seg->v1 = side ? ld->v2 : ld->v1;
@@ -229,31 +236,11 @@ seg_t * BSP_CreateSegs (void)
 	return list;
 }
 
-node_t * BSP_CreateLeaf (seg_t * soup)
+nanode_t * BSP_CreateLeaf (seg_t * soup)
 {
-	subsector_t * sub  = BSP_NewSubsector ();
-	node_t      * node = BSP_NewNode ();
+	nanode_t * node = BSP_NewNode ();
 
-	sub->segs = soup;
-
-	// to determine the sector, avoid self-referencing lines
-	// since they are often used for special effects.
-
-	seg_t * S;
-	for (S = soup ; S != NULL ; S = S->next)
-	{
-		if (S->frontsector != S->backsector)
-		{
-			sub->sector = S->frontsector;
-			break;
-		}
-	}
-
-	if (sub->sector == NULL)
-		sub->sector = soup->frontsector;
-
-	node->sub = sub;
-	BSP_BoundingBox (soup, node->bbox);
+	node->segs = soup;
 
 	return node;
 }
@@ -458,8 +445,8 @@ seg_t * BSP_PickNode_Fast (seg_t * soup)
 
 	if (vert_ok && horiz_ok)
 	{
-		int vert_cost  = abs (v_eval.left - v_eval.right) * 2 + v_eval.split * 11;
-		int horiz_cost = abs (h_eval.left - h_eval.right) * 2 + h_eval.split * 11;
+		int vert_cost  = abs (v_eval.left - v_eval.right) * 2 + v_eval.split * SPLIT_COST;
+		int horiz_cost = abs (h_eval.left - h_eval.right) * 2 + h_eval.split * SPLIT_COST;
 
 		return (horiz_cost < vert_cost) ? horiz_part : vert_part;
 	}
@@ -487,7 +474,7 @@ seg_t * BSP_PickNode_Slow (seg_t * soup)
 
 		if (BSP_EvalPartition (part, soup, &eval))
 		{
-			int cost = abs (eval.left - eval.right) * 2 + eval.split * 11;
+			int cost = abs (eval.left - eval.right) * 2 + eval.split * SPLIT_COST;
 
 			if (cost < best_cost)
 			{
@@ -516,7 +503,6 @@ fixed_t BSP_VertIntersection (fixed_t part_x, seg_t * seg)
 	return seg->v1->y + FixedMul (seg->v2->y - seg->v1->y, along);
 }
 
-
 fixed_t BSP_HorizIntersection (fixed_t part_y, seg_t * seg)
 {
 	// vertical seg?
@@ -530,7 +516,6 @@ fixed_t BSP_HorizIntersection (fixed_t part_y, seg_t * seg)
 
 	return seg->v1->x + FixedMul (seg->v2->x - seg->v1->x, along);
 }
-
 
 void BSP_ComputeIntersection (seg_t * part, seg_t * seg, fixed_t * x, fixed_t * y)
 {
@@ -589,7 +574,6 @@ void BSP_ComputeIntersection (seg_t * part, seg_t * seg, fixed_t * x, fixed_t * 
 	else
 		*y = seg->v1->y + FixedMul (seg->v2->y - seg->v1->y, along);
 }
-
 
 //
 // For segs not intersecting the partition, just move them into the
@@ -665,7 +649,7 @@ void BSP_SplitSegs (seg_t * part, seg_t * soup, seg_t ** lefts, seg_t ** rights)
 	}
 }
 
-node_t * BSP_SubdivideSegs (seg_t * soup)
+nanode_t * BSP_SubdivideSegs (seg_t * soup)
 {
 	seg_t * part = BSP_PickNode_Fast (soup);
 
@@ -675,7 +659,7 @@ node_t * BSP_SubdivideSegs (seg_t * soup)
 	if (part == NULL)
 		return BSP_CreateLeaf (soup);
 
-	node_t * N = BSP_NewNode ();
+	nanode_t * N = BSP_NewNode ();
 
 	N->x  = part->v1->x;
 	N->y  = part->v1->y;
@@ -703,20 +687,128 @@ node_t * BSP_SubdivideSegs (seg_t * soup)
 	N->right = BSP_SubdivideSegs (rights);
 	N->left  = BSP_SubdivideSegs (lefts);
 
-	BSP_MergeBounds (N);
-
 	return N;
 }
 
 //----------------------------------------------------------------------------
 
-void Nano_BuildBSP (void)
+static int nano_seg_index;
+
+void BSP_CountStuff (nanode_t * N)
+{
+	if (N->segs == NULL)
+	{
+		// must recurse first, to ensure root node gets highest index
+		BSP_CountStuff (N->left);
+		BSP_CountStuff (N->right);
+
+		N->index = numnodes;
+		numnodes += 1;
+	}
+	else
+	{
+		N->index = numsubsectors;
+		numsubsectors += 1;
+
+		seg_t * seg;
+		for (seg = N->segs ; seg != NULL; seg = seg->next)
+			numsegs += 1;
+	}
+}
+
+void BSP_WriteSubsector (nanode_t * N)
+{
+	subsector_t * out = &subsectors[N->index];
+
+	out->numlines  = 0;
+	out->firstline = nano_seg_index;
+	out->sector    = NULL;  // determined in P_GroupLines
+
+	seg_t * seg;
+
+	while (N->segs != NULL)
+	{
+		seg = N->segs;
+
+		// unlink this seg from the list
+		N->segs = seg->next;
+		seg->next = NULL;
+
+		// copy and free it
+		memcpy (&segs[nano_seg_index], seg, sizeof(seg_t));
+
+		Z_Free (seg);
+
+		nano_seg_index += 1;
+		out->numlines  += 1;
+	}
+}
+
+unsigned int BSP_WriteNode (nanode_t * N, fixed_t * bbox)
+{
+	unsigned int index = N->index;
+
+	if (N->segs != NULL)
+	{
+		index |= NF_SUBSECTOR;
+
+		BSP_BoundingBox (N->segs, bbox);
+		BSP_WriteSubsector (N);
+	}
+	else
+	{
+		node_t * out = &nodes[N->index];
+
+		out->x  = N->x;
+		out->y  = N->y;
+		out->dx = N->dx;
+		out->dy = N->dy;
+
+		int c;
+		for (c = 0 ; c < 2 ; c++)
+		{
+			nanode_t * child = (c == 0) ? N->right : N->left;
+
+			out->children[c] = BSP_WriteNode (child, out->bbox[c]);
+		}
+
+		BSP_MergeBounds (bbox, out->bbox[0], out->bbox[1]);
+	}
+
+	Z_Free (N);
+
+	return index;
+}
+
+void BSP_BuildNodes (void)
 {
 	seg_t * list = BSP_CreateSegs ();
 
-	root_node = BSP_SubdivideSegs (list);
+	nanode_t * root = BSP_SubdivideSegs (list);
 
 /* DEBUG:
-	DumpNode (root_node, 0);
+	DumpNode (root, 0);
 */
+	// determine total number of nodes, subsectors and segs
+	numnodes = 0;
+	numsubsectors = 0;
+	numsegs = 0;
+
+	BSP_CountStuff (root);
+
+	// allocate the global arrays
+	nodes      = Z_Malloc (numnodes*sizeof(node_t), PU_LEVEL, NULL);
+	subsectors = Z_Malloc (numsubsectors*sizeof(subsector_t), PU_LEVEL, NULL);
+	segs       = Z_Malloc (numsegs*sizeof(seg_t), PU_LEVEL, NULL);
+
+	// clear the initial contents
+	memset (nodes, 0, numnodes*sizeof(node_t));
+	memset (subsectors, 0, numsubsectors*sizeof(subsector_t));
+
+	nano_seg_index = 0;
+
+	fixed_t dummy[4];
+
+	// this also frees stuff as it goes
+	BSP_WriteNode (root, dummy);
 }
