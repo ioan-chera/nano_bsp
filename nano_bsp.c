@@ -722,9 +722,7 @@ void BSP_CountStuff (nanode_t * N)
 
 		seg_t * seg;
 		for (seg = N->segs ; seg != NULL; seg = seg->next)
-		{
 			numsegs += 1;
-		}
 	}
 }
 
@@ -758,6 +756,11 @@ void BSP_WriteSubsector (nanode_t * N)
 
 unsigned int BSP_WriteNode (nanode_t * N)
 {
+	unsigned int index = N->index;
+
+	if (N->segs != NULL)
+		index |= NF_SUBSECTOR;
+
 	if (N->segs != NULL)
 	{
 		BSP_WriteSubsector (N);
@@ -783,11 +786,6 @@ unsigned int BSP_WriteNode (nanode_t * N)
 				out->bbox[c][k] = child->bbox[k];
 		}
 	}
-
-	unsigned int index = N->index;
-
-	if (N->segs != NULL)
-		index |= NF_SUBSECTOR;
 
 	Z_Free (N);
 
