@@ -49,12 +49,13 @@ Secondly, the *seg_t* struct in `r_defs.h` needs two new fields, `side`
 and `next`.  Look at that file in this repository and copy'n'paste
 those fields.
 
-Finally, add `#include "nano_bsp.h"` to p_setup.c, and within the
-P_SetupLevel function call `BSP_BuildNodes()`.  In this code-base, it
-is always called unless explicitly disabled by a command-line option
-or when playing back demos.  In your code-base, you may want to only
-invoke it when the map is lacking nodes, and/or give users a config
-setting to explictly enable it.
+Finally, add `#include "nano_bsp.h"` to `p_setup.c`, and within the
+P_SetupLevel function call `BSP_BuildNodes()` instead of loading the
+NODES, SSECTORS and SEGS lumps.  In this code-base, the node-builder is
+always invoked unless explicitly disabled by a command-line option or
+when playing back demos.  In your code-base, you may want to invoke it
+only when the map is lacking nodes, and/or give users a config setting
+to explictly enable it.
 
 
 About this repository
