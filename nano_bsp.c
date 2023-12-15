@@ -56,7 +56,6 @@
 #define MIN(a, b)  ((a) < (b) ? (a) : (b))
 
 
-
 typedef struct Nanode  nanode_t;
 
 struct Nanode
@@ -797,8 +796,8 @@ void BSP_BuildNodes (void)
 
 	nano_seg_index = 0;
 
-	fixed_t bbox[4];
+	fixed_t dummy[4];
 
 	// this also frees stuff as it goes
-	BSP_WriteNode (root, bbox);
+	BSP_WriteNode (root, dummy);
 }
