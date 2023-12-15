@@ -720,7 +720,7 @@ nanode_t * BSP_SubdivideSegs (seg_t * soup)
 
 //----------------------------------------------------------------------------
 
-void Nano_BuildBSP (void)
+void BSP_BuildNodes (void)
 {
 	seg_t * list = BSP_CreateSegs ();
 

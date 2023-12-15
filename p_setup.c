@@ -855,7 +855,7 @@ P_SetupLevel
     }
     else
     {
-        Nano_BuildBSP ();
+        BSP_BuildNodes ();
     }
 
     P_GroupLines ();
