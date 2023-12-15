@@ -65,6 +65,9 @@ struct Nanode
 	sector_t * sector;
 	seg_t    * segs;
 
+	// final index number of this node / leaf
+	int  index;
+
 	// partition line (start coord, delta to end)
 	fixed_t  x, y, dx, dy;
 
@@ -99,8 +102,7 @@ nanode_t * BSP_NewNode (void)
 	return node;
 }
 
-
-// DEBUG:
+/* DEBUG:
 void DumpNode (nanode_t * N, int lev)
 {
 	char spaces[256];
@@ -149,7 +151,7 @@ void DumpNode (nanode_t * N, int lev)
 		}
 	}
 }
-//
+*/
 
 //----------------------------------------------------------------------------
 
@@ -526,7 +528,6 @@ fixed_t BSP_VertIntersection (fixed_t part_x, seg_t * seg)
 	return seg->v1->y + FixedMul (seg->v2->y - seg->v1->y, along);
 }
 
-
 fixed_t BSP_HorizIntersection (fixed_t part_y, seg_t * seg)
 {
 	// vertical seg?
@@ -540,7 +541,6 @@ fixed_t BSP_HorizIntersection (fixed_t part_y, seg_t * seg)
 
 	return seg->v1->x + FixedMul (seg->v2->x - seg->v1->x, along);
 }
-
 
 void BSP_ComputeIntersection (seg_t * part, seg_t * seg, fixed_t * x, fixed_t * y)
 {
@@ -599,7 +599,6 @@ void BSP_ComputeIntersection (seg_t * part, seg_t * seg, fixed_t * x, fixed_t * 
 	else
 		*y = seg->v1->y + FixedMul (seg->v2->y - seg->v1->y, along);
 }
-
 
 //
 // For segs not intersecting the partition, just move them into the
@@ -720,6 +719,60 @@ nanode_t * BSP_SubdivideSegs (seg_t * soup)
 
 //----------------------------------------------------------------------------
 
+static int nano_seg_index;
+
+void BSP_CountStuff (nanode_t * N)
+{
+	if (N->sector == NULL)
+	{
+		// must recurse first, to ensure root node gets highest index
+		BSP_CountStuff (N->left);
+		BSP_CountStuff (N->right);
+
+		N->index = numnodes;
+		numnodes += 1;
+	}
+	else
+	{
+		N->index = numsubsectors;
+		numsubsectors += 1;
+
+		seg_t * seg;
+		for (seg = N->segs ; seg != NULL; seg = seg->next)
+		{
+			numsegs += 1;
+		}
+	}
+}
+
+
+#if 0
+void BSP_TransferSubsector (nanode_t * N)
+{
+}
+
+void BSP_TransferNode (nanode_t * N)
+{
+	if (N->sector != NULL)
+	{
+		BSP_TransferSubsector (N);
+		return;
+	}
+
+	{
+		numnodes += 1;
+
+		BSP_CountStuff (N->right);
+		BSP_CountStuff (N->left);
+
+		node_t * out = &nodes[numnodes - 1];
+
+		out->
+
+	}
+}
+#endif
+
 void BSP_BuildNodes (void)
 {
 	seg_t * list = BSP_CreateSegs ();
@@ -729,4 +782,18 @@ void BSP_BuildNodes (void)
 /* DEBUG:
 	DumpNode (root, 0);
 */
+	// determine total number of nodes, subsectors and segs
+	numnodes = 0;
+	numsubsectors = 0;
+	numsegs = 0;
+
+	BSP_CountStuff (root);
+
+	nodes      = Z_Malloc (numnodes*sizeof(node_t), PU_LEVEL, NULL);
+	subsectors = Z_Malloc (numsubsectors*sizeof(subsector_t), PU_LEVEL, NULL);
+	segs       = Z_Malloc (numsegs*sizeof(seg_t), PU_LEVEL, NULL);
+
+	nano_seg_index = 0;
+
+	// BSP_Transfer ...
 }
