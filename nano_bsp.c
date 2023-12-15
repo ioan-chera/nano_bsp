@@ -61,7 +61,8 @@ typedef struct Nanode  nanode_t;
 
 struct Nanode
 {
-	// when non-NULL, this is actually a leaf of the BSP tree
+	// when non-NULL, this is actually a leaf of the BSP tree.
+	// TODO : probably remove sector
 	sector_t * sector;
 	seg_t    * segs;
 
@@ -745,33 +746,46 @@ void BSP_CountStuff (nanode_t * N)
 	}
 }
 
-
-#if 0
-void BSP_TransferSubsector (nanode_t * N)
+void BSP_WriteSeg (seg_t * in, seg_t * out)
 {
+	memcpy (out, in, sizeof(seg_t));
+
+	out->next = NULL;
 }
 
-void BSP_TransferNode (nanode_t * N)
+unsigned int BSP_WriteSubsector (nanode_t * N)
+{
+	// TODO
+
+	return (unsigned int) N->index | NF_SUBSECTOR;
+}
+
+unsigned int BSP_WriteNode (nanode_t * N)
 {
 	if (N->sector != NULL)
+		return BSP_WriteSubsector (N);
+
+	node_t * out = &nodes[N->index];
+
+	out->x  = N->x;
+	out->y  = N->y;
+	out->dx = N->dx;
+	out->dy = N->dy;
+
+	int c;
+	for (c = 0 ; c < 2 ; c++)
 	{
-		BSP_TransferSubsector (N);
-		return;
+		nanode_t * child = (c == 0) ? N->right : N->left;
+
+		out->children[c] = BSP_WriteNode (child);
+
+		int k;
+		for (k = 0 ; k < 4 ; k++)
+			out->bbox[c][k] = child->bbox[k];
 	}
 
-	{
-		numnodes += 1;
-
-		BSP_CountStuff (N->right);
-		BSP_CountStuff (N->left);
-
-		node_t * out = &nodes[numnodes - 1];
-
-		out->
-
-	}
+	return (unsigned int) N->index;
 }
-#endif
 
 void BSP_BuildNodes (void)
 {
@@ -789,11 +803,12 @@ void BSP_BuildNodes (void)
 
 	BSP_CountStuff (root);
 
+	// allocate the global arrays
 	nodes      = Z_Malloc (numnodes*sizeof(node_t), PU_LEVEL, NULL);
 	subsectors = Z_Malloc (numsubsectors*sizeof(subsector_t), PU_LEVEL, NULL);
 	segs       = Z_Malloc (numsegs*sizeof(seg_t), PU_LEVEL, NULL);
 
 	nano_seg_index = 0;
 
-	// BSP_Transfer ...
+	BSP_WriteNode (root);
 }
