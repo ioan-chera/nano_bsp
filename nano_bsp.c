@@ -46,7 +46,15 @@
 
 #define DIST_EPSILON  (FRACUNIT / 64)
 
+// this value is a trade-off.  lower values will build nodes faster,
+// but higher values allow picking better BSP partitions (and hence
+// produce better BSP trees).
 #define FAST_THRESHOLD  128
+
+// reducing splits is important to get good BSP trees.  making this
+// value really low produces trees which have a *lot* more nodes
+// (I am not sure exactly why).  higher values are okay.
+#define SPLIT_COST  11
 
 
 #undef MAX
@@ -193,7 +201,6 @@ void BSP_SegForLineSide (int i, int side, seg_t ** list_var)
 	if (ld->sidenum[side] < 0)
 		return;
 
-	// create the seg
 	seg_t * seg = BSP_NewSeg ();
 
 	seg->v1 = side ? ld->v2 : ld->v1;
@@ -438,8 +445,8 @@ seg_t * BSP_PickNode_Fast (seg_t * soup)
 
 	if (vert_ok && horiz_ok)
 	{
-		int vert_cost  = abs (v_eval.left - v_eval.right) * 2 + v_eval.split * 11;
-		int horiz_cost = abs (h_eval.left - h_eval.right) * 2 + h_eval.split * 11;
+		int vert_cost  = abs (v_eval.left - v_eval.right) * 2 + v_eval.split * SPLIT_COST;
+		int horiz_cost = abs (h_eval.left - h_eval.right) * 2 + h_eval.split * SPLIT_COST;
 
 		return (horiz_cost < vert_cost) ? horiz_part : vert_part;
 	}
@@ -467,7 +474,7 @@ seg_t * BSP_PickNode_Slow (seg_t * soup)
 
 		if (BSP_EvalPartition (part, soup, &eval))
 		{
-			int cost = abs (eval.left - eval.right) * 2 + eval.split * 11;
+			int cost = abs (eval.left - eval.right) * 2 + eval.split * SPLIT_COST;
 
 			if (cost < best_cost)
 			{
