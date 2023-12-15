@@ -794,6 +794,10 @@ void BSP_BuildNodes (void)
 	subsectors = Z_Malloc (numsubsectors*sizeof(subsector_t), PU_LEVEL, NULL);
 	segs       = Z_Malloc (numsegs*sizeof(seg_t), PU_LEVEL, NULL);
 
+	// clear the initial contents
+	memset (nodes, 0, numnodes*sizeof(node_t));
+	memset (subsectors, 0, numsubsectors*sizeof(subsector_t));
+
 	nano_seg_index = 0;
 
 	fixed_t dummy[4];
