@@ -14,7 +14,7 @@ It is written in C, and uses fixed-point math (no FPU required).
 
 I have created this node-builder *from scratch*, based on my experience
 with the DOOM source code and BSP node building in general.  I have
-placed the main code for it is under the permissive MIT license, but
+placed the main code for it under the permissive MIT license, though
 this repository as a whole is under the GNU GPL, since it contains a
 version of the DOOM source code.
 
