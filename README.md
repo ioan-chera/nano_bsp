@@ -45,9 +45,8 @@ The bulk of my node-building code is in two new source files:
 
 So firstly (and obviously) those files need to be added.
 
-Secondly, the *seg_t* struct in `r_defs.h` needs two new fields, `side`
-and `next`.  Look at that file in this repository and copy'n'paste
-those fields.
+Secondly, the *seg_t* struct in `r_defs.h` needs a new field called
+`next`.  Look at that file in this repository and copy'n'paste it.
 
 Finally, add `#include "nano_bsp.h"` to `p_setup.c`, and within the
 P_SetupLevel function call `BSP_BuildNodes()` instead of loading the
