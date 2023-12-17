@@ -26,7 +26,6 @@
 #include "i_system.h"
 
 #include <stdlib.h>
-#include <assert.h>
 
 #include "doomtype.h"
 #include "doomstat.h"
