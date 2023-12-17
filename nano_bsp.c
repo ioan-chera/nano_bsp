@@ -158,8 +158,16 @@ void BSP_CalcOffset (seg_t * seg)
 {
 	line_t * ld = seg->linedef;
 
-	viewx = seg->side ? ld->v2->x : ld->v1->x;
-	viewy = seg->side ? ld->v2->y : ld->v1->y;
+	// compute which side of the linedef the seg is on
+	int side;
+
+	if (abs (ld->dx) > abs (ld->dy))
+		side = ((ld->dx < 0) == (seg->v2->x - seg->v1->x < 0)) ? 0 : 1;
+	else
+		side = ((ld->dy < 0) == (seg->v2->y - seg->v1->y < 0)) ? 0 : 1;
+
+	viewx = side ? ld->v2->x : ld->v1->x;
+	viewy = side ? ld->v2->y : ld->v1->y;
 
 	seg->offset = R_PointToDist (seg->v1->x, seg->v1->y);
 }
@@ -209,7 +217,6 @@ void BSP_SegForLineSide (int i, int side, seg_t ** list_var)
 	seg->sidedef = &sides[ld->sidenum[side]];
 	seg->linedef = ld;
 
-	seg->side  = side;
 	seg->angle = R_PointToAngle2 (seg->v1->x, seg->v1->y, seg->v2->x, seg->v2->y);
 
 	seg->frontsector = side ? ld->backsector  : ld->frontsector;
@@ -616,7 +623,6 @@ void BSP_SplitSegs (seg_t * part, seg_t * soup, seg_t ** lefts, seg_t ** rights)
 		T->v1 = iv;
 		S->v2 = iv;
 
-		T->side    = S->side;
 		T->angle   = S->angle;
 		T->sidedef = S->sidedef;
 		T->linedef = S->linedef;
@@ -624,11 +630,9 @@ void BSP_SplitSegs (seg_t * part, seg_t * soup, seg_t ** lefts, seg_t ** rights)
 		T->frontsector = S->frontsector;
 		T->backsector  = S->backsector;
 
-		// compute offset for new seg, maybe old one too
+		// compute offsets for the split pieces
 		BSP_CalcOffset (T);
-
-		if (S->side)
-			BSP_CalcOffset (S);
+		BSP_CalcOffset (S);
 
 		if (BSP_PointOnSide (part, S->v1->x, S->v1->y) < 0)
 		{

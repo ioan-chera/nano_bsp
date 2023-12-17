@@ -236,7 +236,6 @@ typedef struct seg_s
 
     fixed_t	offset;
     angle_t	angle;
-    int	side;
 
     side_t*	sidedef;
     line_t*	linedef;
