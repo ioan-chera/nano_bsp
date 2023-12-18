@@ -548,8 +548,8 @@ void BSP_ComputeIntersection (seg_t * part, seg_t * seg, fixed_t * x, fixed_t * 
 	fixed_t x1 = seg->v1->x - part->v1->x;
 	fixed_t y1 = seg->v1->y - part->v1->y;
 
-	fixed_t x2 = seg->v2->x - part->v2->x;
-	fixed_t y2 = seg->v2->y - part->v2->y;
+	fixed_t x2 = seg->v2->x - part->v1->x;
+	fixed_t y2 = seg->v2->y - part->v1->y;
 
 	fixed_t a, b;
 
