@@ -557,17 +557,18 @@ void BSP_ComputeIntersection (seg_t * part, seg_t * seg, fixed_t * x, fixed_t * 
 		}
 	}
 
-	fixed_t along = FixedDiv (a, a + b);
+	// this is higher precision: 2.30 instead of 16.16
+	fixed_t along = ((int64_t)a << 30) / (int64_t)(a + b);
 
 	if (seg->v1->x == seg->v2->x)
 		*x = seg->v1->x;
 	else
-		*x = seg->v1->x + FixedMul (seg->v2->x - seg->v1->x, along);
+		*x = seg->v1->x + (((int64_t)(seg->v2->x - seg->v1->x) * (int64_t)along) >> 30);
 
 	if (seg->v1->y == seg->v2->y)
 		*y = seg->v1->y;
 	else
-		*y = seg->v1->y + FixedMul (seg->v2->y - seg->v1->y, along);
+		*y = seg->v1->y + (((int64_t)(seg->v2->y - seg->v1->y) * (int64_t)along) >> 30);
 }
 
 //
