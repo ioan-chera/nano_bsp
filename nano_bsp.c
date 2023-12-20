@@ -62,6 +62,10 @@
 #undef MIN
 #define MIN(a, b)  ((a) < (b) ? (a) : (b))
 
+#ifndef NO_INDEX
+#define NO_INDEX  ((int) -1)
+#endif
+
 
 typedef struct Nanode  nanode_t;
 
@@ -206,7 +210,7 @@ void BSP_SegForLineSide (int i, int side, seg_t ** list_var)
 {
 	line_t * ld = &lines[i];
 
-	if (ld->sidenum[side] < 0)
+	if (ld->sidenum[side] == NO_INDEX) // [FG]
 		return;
 
 	seg_t * seg = BSP_NewSeg ();
