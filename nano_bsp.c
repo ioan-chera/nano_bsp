@@ -109,7 +109,8 @@ void DumpNode (nanode_t * N, int lev)
 {
 	char spaces[256];
 
-	if (lev > 100) lev = 100;
+	if (lev > 100)
+		lev = 100;
 
 	int i;
 	for (i = 0 ; i < lev*2 ; i++)
@@ -121,9 +122,9 @@ void DumpNode (nanode_t * N, int lev)
 
 	if (N->segs == NULL)
 	{
-		printf ("%spartition (%d %d) --> (%d %d)\n", spaces,
-			N->x >> 16, N->y >> 16,
-			(N->x + N->dx) >> 16, (N->y + N->dy) >> 16);
+		printf ("%spartition (%1.5f %1.5f) --> (%1.5f %1.5f)\n", spaces,
+			N->x / 65536.0, N->y / 65536.0,
+			(N->x + N->dx) / 65536.0, (N->y + N->dy) / 65536.0);
 
 		printf ("%sright\n", spaces);
 		printf ("%s{\n", spaces);
@@ -142,10 +143,10 @@ void DumpNode (nanode_t * N, int lev)
 		seg_t * S;
 		for (S = N->segs ; S != NULL ; S = S->next)
 		{
-			printf ("%s  line #%d, side %d : (%d %d) --> (%d %d)\n", spaces,
-				(int) (S->linedef - lines), S->side,
-				S->v1->x >> 16, S->v1->y >> 16,
-				S->v2->x >> 16, S->v2->y >> 16);
+			printf ("%s  line #%d : (%1.5f %1.5f) --> (%1.5f %1.5f)\n", spaces,
+				(int) (S->linedef - lines),
+				S->v1->x / 65536.0, S->v1->y / 65536.0,
+				S->v2->x / 65536.0, S->v2->y / 65536.0);
 		}
 	}
 }
