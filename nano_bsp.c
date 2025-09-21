@@ -23,22 +23,11 @@
 //
 //----------------------------------------------------------------------------
 
-#include "i_system.h"
-
+#include <limits.h>
+#include <math.h>
+#include <stdbool.h>
 #include <stdlib.h>
-
-#include "doomtype.h"
-#include "doomstat.h"
-#include "d_ticcmd.h"
-#include "d_event.h"
-#include "m_fixed.h"
-#include "m_bbox.h"
-#include "m_misc.h"
-#include "m_random.h"
-#include "z_zone.h"
-
-#include "p_local.h"
-#include "p_mobj.h"
+#include <string.h>
 
 #include "nano_bsp.h"
 
@@ -68,6 +57,80 @@
 
 
 typedef struct Nanode  nanode_t;
+typedef int fixed_t;
+typedef unsigned angle_t;
+
+typedef struct vertex_s
+{
+	fixed_t x, y;
+} vertex_t;
+
+typedef struct sector_s
+{
+
+} sector_t;
+
+typedef struct line_s
+{
+	const vertex_t *v1, *v2;
+	const sector_t *frontsector, *backsector;
+	fixed_t dx, dy;
+	int sidenum[2];
+} line_t;
+
+typedef struct side_s
+{
+
+} side_t;
+
+typedef struct seg_s
+{
+	const line_t *linedef;
+	const side_t *sidedef;
+	const vertex_t *v1, *v2;
+	const sector_t *frontsector, *backsector;
+	struct seg_s *next;
+	fixed_t offset;
+	angle_t angle;
+} seg_t;
+
+typedef struct subsector_s
+{
+	int numlines;
+	int firstline;
+	const sector_t *sector;
+} subsector_t;
+
+typedef struct node_s
+{
+	int children[2];
+	fixed_t x, y, dx, dy;
+	fixed_t bbox[2][4];
+} node_t;
+
+enum
+{
+	BOXLEFT,
+	BOXBOTTOM,
+	BOXRIGHT,
+	BOXTOP,
+};
+
+enum
+{
+	FRACUNIT = 65536,
+	NF_SUBSECTOR = 0x8000,
+};
+
+static const line_t *lines;
+static int numlines;
+static const side_t *sides;
+static int numnodes;
+static int numsubsectors;
+static int numsegs;
+static subsector_t *subsectors;
+static seg_t *segs;
+static node_t *nodes;
 
 struct Nanode
 {
@@ -85,10 +148,33 @@ struct Nanode
 	struct Nanode * left;
 };
 
+static fixed_t viewx, viewy;
+
+static fixed_t R_PointToDist(fixed_t x, fixed_t y)
+{
+	// Convert fixed-point inputs to double precision
+	double dx_d = (double)(x - viewx) / 65536.0;
+	double dy_d = (double)(y - viewy) / 65536.0;
+
+	// Make dx the larger absolute value (same optimization as original)
+	if (fabs(dy_d) > fabs(dx_d))
+	{
+		double temp = dx_d;
+		dx_d = dy_d;
+		dy_d = temp;
+	}
+
+	// Calculate angle using atan2 and convert to distance using trigonometry
+	double angle = atan2(dy_d, dx_d) + M_PI/2.0;
+	double dist_d = fabs(dx_d) / sin(angle);
+
+	// Convert back to fixed-point
+	return (fixed_t)(dist_d * 65536.0);
+}
 
 vertex_t * BSP_NewVertex (fixed_t x, fixed_t y)
 {
-	vertex_t * vert = Z_Malloc(sizeof(vertex_t), PU_LEVEL, NULL);
+	vertex_t * vert =  malloc(sizeof(vertex_t));
 	vert->x = x;
 	vert->y = y;
 	return vert;
@@ -96,14 +182,14 @@ vertex_t * BSP_NewVertex (fixed_t x, fixed_t y)
 
 seg_t * BSP_NewSeg (void)
 {
-	seg_t * seg = Z_Malloc (sizeof(seg_t), PU_LEVEL, NULL);
+	seg_t * seg = malloc(sizeof(seg_t));
 	memset (seg, 0, sizeof(*seg));
 	return seg;
 }
 
 nanode_t * BSP_NewNode (void)
 {
-	nanode_t * node = Z_Malloc (sizeof(nanode_t), PU_LEVEL, NULL);
+	nanode_t * node = malloc (sizeof(nanode_t));
 	memset (node, 0, sizeof(*node));
 	return node;
 }
@@ -160,7 +246,7 @@ void DumpNode (nanode_t * N, int lev)
 
 void BSP_CalcOffset (seg_t * seg)
 {
-	line_t * ld = seg->linedef;
+	const line_t * ld = seg->linedef;
 
 	// compute which side of the linedef the seg is on
 	int side;
@@ -206,9 +292,29 @@ void BSP_MergeBounds (fixed_t * out, fixed_t * box1, fixed_t * box2)
 	out[BOXTOP]    = MAX (box1[BOXTOP],    box2[BOXTOP]);
 }
 
+static angle_t R_PointToAngle2(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
+{
+	double mx1 = (double)x1 / 65536.0;
+	double my1 = (double)y1 / 65536.0;
+	double mx2 = (double)x2 / 65536.0;
+	double my2 = (double)y2 / 65536.0;
+
+	mx2 -= mx1;
+	my2 -= my1;
+
+	double ang = atan2(my2, mx2);
+
+	// Convert from [-π, π] to [0, 2π]
+	if (ang < 0.0)
+		ang += 2.0 * M_PI;
+
+	// Scale from [0, 2π] to [0, 0xFFFFFFFF]
+	return (angle_t)(ang * (4294967296.0 / (2.0 * M_PI)));
+}
+
 void BSP_SegForLineSide (int i, int side, seg_t ** list_var)
 {
-	line_t * ld = &lines[i];
+	const line_t * ld = &lines[i];
 
 	if (ld->sidenum[side] == NO_INDEX) // [FG]
 		return;
@@ -262,6 +368,29 @@ struct NodeEval
 {
 	int left, right, split;
 };
+
+static fixed_t FixedMul(fixed_t a, fixed_t b)
+{
+	return (long long)(a * b) / 65536;
+}
+
+static fixed_t FixedDiv(fixed_t a, fixed_t b)
+{
+	if (b == 0)
+		return (a < 0) ? INT_MIN : INT_MAX;
+
+	// Use 64-bit arithmetic to prevent overflow
+	// Shift numerator left by FRACBITS (16) to maintain fixed-point precision
+	long long result = ((long long)a << 16) / b;
+
+	// Clamp to 32-bit range
+	if (result > INT_MAX)
+		return INT_MAX;
+	if (result < INT_MIN)
+		return INT_MIN;
+
+	return (fixed_t)result;
+}
 
 int BSP_PointOnSide (seg_t * part, fixed_t x, fixed_t y)
 {
@@ -325,7 +454,7 @@ int BSP_PointOnSide (seg_t * part, fixed_t x, fixed_t y)
 	return 0;
 }
 
-boolean BSP_SameDirection (seg_t * part, seg_t * seg)
+bool BSP_SameDirection (seg_t * part, seg_t * seg)
 {
 	fixed_t	pdx = part->v2->x - part->v1->x;
 	fixed_t	pdy = part->v2->y - part->v1->y;
@@ -361,7 +490,7 @@ int BSP_SegOnSide (seg_t * part, seg_t * seg)
 // Evaluate a seg as a partition candidate, storing the results in `eval`.
 // returns true if the partition is viable, false otherwise.
 //
-boolean BSP_EvalPartition (seg_t * part, seg_t * soup, struct NodeEval * eval)
+bool BSP_EvalPartition (seg_t * part, seg_t * soup, struct NodeEval * eval)
 {
 	eval->left  = 0;
 	eval->right = 0;
@@ -451,8 +580,8 @@ seg_t * BSP_PickNode_Fast (seg_t * soup)
 	struct NodeEval v_eval;
 	struct NodeEval h_eval;
 
-	boolean vert_ok  = (vert_part  != NULL) && BSP_EvalPartition (vert_part,  soup, &v_eval);
-	boolean horiz_ok = (horiz_part != NULL) && BSP_EvalPartition (horiz_part, soup, &h_eval);
+	bool vert_ok  = (vert_part  != NULL) && BSP_EvalPartition (vert_part,  soup, &v_eval);
+	bool horiz_ok = (horiz_part != NULL) && BSP_EvalPartition (horiz_part, soup, &h_eval);
 
 	if (vert_ok && horiz_ok)
 	{
@@ -735,7 +864,7 @@ void BSP_WriteSubsector (nanode_t * N)
 		// copy and free it
 		memcpy (&segs[nano_seg_index], seg, sizeof(seg_t));
 
-		Z_Free (seg);
+		free (seg);
 
 		nano_seg_index += 1;
 		out->numlines  += 1;
@@ -773,7 +902,7 @@ unsigned int BSP_WriteNode (nanode_t * N, fixed_t * bbox)
 		BSP_MergeBounds (bbox, out->bbox[0], out->bbox[1]);
 	}
 
-	Z_Free (N);
+	free (N);
 
 	return index;
 }
@@ -795,9 +924,9 @@ void BSP_BuildNodes (void)
 	BSP_CountStuff (root);
 
 	// allocate the global arrays
-	nodes      = Z_Malloc (numnodes*sizeof(node_t), PU_LEVEL, NULL);
-	subsectors = Z_Malloc (numsubsectors*sizeof(subsector_t), PU_LEVEL, NULL);
-	segs       = Z_Malloc (numsegs*sizeof(seg_t), PU_LEVEL, NULL);
+	nodes      = malloc (numnodes*sizeof(node_t));
+	subsectors = malloc (numsubsectors*sizeof(subsector_t));
+	segs       = malloc (numsegs*sizeof(seg_t));
 
 	// clear the initial contents
 	memset (nodes, 0, numnodes*sizeof(node_t));
@@ -809,4 +938,9 @@ void BSP_BuildNodes (void)
 
 	// this also frees stuff as it goes
 	BSP_WriteNode (root, dummy);
+}
+
+int main(int argc, char **argv)
+{
+	return 0;
 }
